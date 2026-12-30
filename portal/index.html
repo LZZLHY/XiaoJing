@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小鲸 · 个人工作台</title><link rel="icon" href="/whale.svg"><link rel="stylesheet" href="/style.css"><script src="/client.js" defer></script>
+</head><body>
+<main id="gate" hidden><div class="ticket">
+<div class="art"><img alt="" src="/whale.svg"><strong>小鲸　·　个人工作台</strong></div>
+<form id="login"><span class="kicker">个人助手</span><h1>回到你的空间</h1>
+<p>用已开通的微信好友账号，在私聊中发「我的工作台」获取一次性登录码。</p>
+<label>一次性登录码<input id="code" inputmode="text" autocomplete="one-time-code" spellcheck="false" autocapitalize="off" placeholder="请粘贴 24 位登录码" maxlength="28" required></label>
+<button class="primary">进入工作台 <span>→</span></button>
+<p id="loginError" class="error" role="alert"></p><small>登录码 5 分钟内有效，请勿转发。此入口仅访问你自己的助手。</small></form>
+</div></main>
+<div id="app" hidden>
+<header><div class="wrap header"><div class="logo"><img src="/whale.svg" alt="">小鲸<span>个人工作台</span></div>
+<nav aria-label="个人空间"><button data-tab="chat">对话</button><button data-tab="records">记忆与资料</button><button data-tab="jobs">任务</button><button data-tab="circle">社交圈</button><button data-tab="settings">设置</button></nav>
+<button id="logout" class="quiet">退出</button></div></header>
+<main class="wrap"><div class="title"><div><span class="kicker" id="account"></span><h1 id="title"></h1></div><button id="refresh">刷新</button></div>
+<div id="body"></div>
+<footer>只显示你有权使用的资料。微信号持有人可能看到发往该号的原生微信消息。服务器管理员负责基础设施，模型请求由独立服务身份处理。</footer>
+</main></div>
+<div role="status" id="notice" hidden></div>
+</body></html>

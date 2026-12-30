@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>小鲸 · 养鱼面板</title><link rel="icon" href="/pond/whale.svg"><link rel="stylesheet" href="/pond/app.css"><link rel="stylesheet" href="/pond/groups.css"><link rel="stylesheet" href="/pond/studio.css"><script src="/pond/app.js" defer></script><script src="/pond/groups.js" defer></script><script src="/pond/studio.js" defer></script><link rel="stylesheet" href="/pond/jobs.css"><script src="/pond/jobs.js" defer></script><link rel="stylesheet" href="/pond/social.css"><link rel="stylesheet" href="/pond/wechat.css"><script src="/pond/social.js" defer></script><script src="/pond/wechat.js" defer></script></head>
+<body>
+<main class="access" id="access" hidden>
+<div class="ticket"><div class="art"><img src="/pond/whale.svg" alt=""><div class="stamp">XIAOJING · LOCAL</div></div>
+<form id="login"><span class="eyebrow">私人养鱼面板</span><h1>欢迎回来</h1><p>输入管理端中的 10 位登录码。</p><label>一次性登录码<input id="code" autocomplete="one-time-code" inputmode="numeric" maxlength="12" required autofocus placeholder="00000 00000"></label>
+<button class="main" type="submit">进入面板 <span>→</span></button><p class="small">5 分钟内有效。过期后可从管理端重新签发。</p><p id="loginError" role="alert"></p></form></div></main>
+<div id="dashboard" hidden>
+<header><div class="wrap bar"><div class="logo"><img src="/pond/whale.svg" alt="">小鲸<span>养鱼面板</span></div><nav aria-label="管理"><button data-view="home" class="active">概览</button><button data-view="groups">微信群</button><button data-view="social">社交圈</button><button data-view="wxadmin">微信操作</button><button data-view="persona">人设库</button><button data-view="memory">记忆</button><button data-view="jobs">任务</button><button data-view="desk">工作台</button><button data-view="tools">工具</button><button data-view="time">主动问候</button></nav><button id="logout" class="link">退出面板</button></div></header>
+<main class="wrap">
+<section id="home" class="view">
+<div class="banner"><div><span class="eyebrow" id="greet">微信私人助手</span><h1 id="headline">准备认识小鲸</h1><p id="intro">先登录服务器上的 DeepSeek，再用微信扫码。</p><div class="pills"><span id="memoryCount"></span><span id="daily"></span></div></div><img src="/pond/whale.svg" alt="一只跃出海面的小蓝鲸"></div>
+<div class="quickShelf" aria-label="私人助手">
+<button data-go="persona"><small>私聊人设</small><b id="activeRole">小鲸</b></button>
+<button data-go="memory"><small>人物档案</small><b id="peopleCount">读取中</b></button>
+<button data-go="memory" id="pendingGo"><small>待确认记忆</small><b id="pendingCount">读取中</b></button>
+<button data-go="desk"><small>未完成待办</small><b id="taskCount">读取中</b></button>
+<button data-go="jobs"><small>后台任务</small><b id="jobCount">读取中</b></button>
+<button data-go="tools"><small>私聊工具</small><b id="toolCount">读取中</b></button>
+</div>
+<div class="cols"><article><div class="between"><h2>连接管理</h2><button class="link" id="refresh">刷新状态</button></div>
+<div class="row"><div class="number">01</div><div class="grow"><h3>DeepSeek Harness</h3><p id="modelState">正在连接服务器…</p></div><a class="button" id="dsh" target="_blank" rel="noreferrer" href="/pond/dsh">登录 DSH ↗</a></div>
+<div class="row"><div class="number">02</div><div class="grow"><h3>微信私聊</h3><p id="wxState">正在读取状态…</p></div><div class="actions"><button class="button" id="pair">扫码绑定</button><button class="link danger" id="unlink" hidden>解除绑定</button></div></div>
+<div class="row"><div class="number">03</div><div class="grow"><h3>普通微信群</h3><p id="roomSummary">正在读取状态…</p></div><button class="button" id="goGroups">接入群聊 →</button></div>
+<div class="row"><div class="number">04</div><div class="grow"><h3>好友和社交圈</h3><p id="serviceBrief">好友服务默认关闭</p></div><button class="button" data-go="social">管理服务 →</button></div>
+<p class="small">号主私聊使用微信 ClawBot。好友和群聊共用独立的微信小号，分别开通。关闭面板后服务继续运行。</p>
+</article>
+<article><h2>试聊一句</h2><p>单独试试当前人设。不会转发到微信，也不会写入记忆。调用模型会消耗账号额度。</p>
+<form id="trial"><textarea id="trialText" rows="3" maxlength="1000" required placeholder="今天想听你讲一个海里的冷知识。"></textarea><div class="between"><span class="small" id="trialNote">请先登录 DSH</span><button class="main" id="send" disabled>发送</button></div></form><p class="reply" id="reply" hidden></p></article></div>
+</section>
+<section id="groups" class="view" hidden>
+<div class="between roomTitle"><div><span class="eyebrow">AGENT WECHAT · 微信群</span><h1>群聊管理</h1></div><button class="button" id="groupRefresh">刷新群列表</button></div>
+<article class="between roomConnection">
+<div><div class="rowLabel"><span class="signal" id="groupDot"></span><h2 id="groupState">正在检查群聊通道…</h2></div><p id="groupCaption">号主私聊连接不受影响。</p></div>
+<div class="roomActions"><button class="button" id="pauseGroups" hidden>暂停全部</button><button class="link danger" id="exitGroups" hidden>退出小号</button><button class="main" id="connectGroup" hidden>扫码登录小号</button></div>
+</article>
+<p class="roomError" id="groupError" role="alert" hidden></p>
+<div id="groupGuide" class="steps">
+  <div><span>01</span><h3>让小号加入目标群</h3><p>用手机微信把专用小号加入需要助手的群。已绑定的私聊机器人不能直接拉进普通群。</p></div>
+  <div><span>02</span><h3>单独扫码登录</h3><p>非官方客户端可能触发微信账号限制。此为历史交互界面，请勿使用真实账号测试。</p></div>
+  <div><span>03</span><h3>选群，再开启回复</h3><p>登录后默认不发言。只为选中的群开启回复，随后用另一个账号在群里真正 @ 小号。</p></div>
+</div>
+<div id="groupWarning" class="caution"><strong>账号与聊天数据</strong><p>Agent WeChat 会在服务端保存登录状态及该微信号同步的聊天数据，包括未启用的会话。小鲸只处理已启用的群和已授权好友的新消息。模型回复会将相关文字发给 DeepSeek，使用登录账号额度。请先告知群友，避免在涉及隐私的群中开启。</p></div>
+<div id="roomLayout" class="roomGrid" hidden>
+<article class="directory"><div class="between"><h2>我的群</h2><span class="small" id="groupCount"></span></div><input type="search" id="groupSearch" placeholder="搜索群名或编号" aria-label="搜索群聊"><div id="groupList"></div><p class="small">没有找到群？先确认小号已在群里，请群友发一条新消息，再刷新列表。</p></article>
+<article id="roomEmpty" class="empty"><h2>选择一个群</h2><p>每个群都有独立的人设、记忆和回复设置。</p></article>
+<article id="roomDetail" hidden>
+<form id="roomForm">
+<div class="between"><div class="grow"><h2 id="roomName"></h2><p class="small" id="roomInfo"></p></div><label class="roomSwitch">开启回复<span class="toggle"><input type="checkbox" id="roomEnabled" aria-label="开启本群回复"><i></i></span></label></div>
+<div id="roomReceipt" class="receipt"></div>
+<fieldset class="modes"><legend>回复方式</legend>
+<label><input type="radio" name="mode" value="mention" checked><span><b>仅 @ 和引用</b><small>只回应点名或引用小号消息的群友。</small></span></label>
+<label><input type="radio" name="mode" value="follow"><span><b>连续对话</b><small>点名后，同一位群友可以免 @ 续聊，最多 4 次。</small></span></label>
+<label><input type="radio" name="mode" value="ambient"><span><b>主动接话</b><small>包含连续对话。至少两人讨论 4 条、安静 2 分钟后，由 AI 判断是否参与。每小时最多 1 次，每天最多 3 次。</small></span></label>
+</fieldset>
+<div class="timeGrid"><label>每日回复尝试上限<input id="roomCap" type="number" min="1" max="200" required></label><label>续聊时间（分钟）<input id="roomFollow" type="number" min="1" max="30" required></label><label>免打扰开始<input id="roomFrom" type="time" required></label><label>免打扰结束<input id="roomTo" type="time" required></label></div>
+<p class="small">按北京时间计算。免打扰期间只回应直接 @ 或引用。主动接话会参考群内近期发言。</p>
+<div class="roomSection"><h3>本群人设</h3><p class="small">与私聊互相独立。修改名字不会更改微信昵称。</p>
+<label>群聊分身风格<select id="roomPreset"></select></label>
+<label>本人允许公开的说话样例<textarea id="roomStyle" maxlength="750" rows="3" placeholder="例如，先说自己的判断，遇到时间安排让本人确认。"></textarea></label>
+<p class="small">这里的内容可用于本群的答复。不会复制私聊人设、人物资料或聊天记录。分身不会替本人作承诺。</p>
+<label>助手名字<input id="roomNick" maxlength="24" required></label>
+<label>角色与说话习惯<textarea id="roomBio" rows="4" maxlength="1500" required></textarea></label>
+<label>本群长期记忆<textarea id="roomNotes" rows="3" maxlength="1200" placeholder="例如，周五晚上一起打游戏。只写本群可以公开的信息。"></textarea></label></div>
+<div class="roomSection"><div class="between"><div><h3>允许成员记忆</h3><p class="small">被 @ 时，成员可以用「记住 …」和「清空我的记忆」。按群和成员分开保存。</p></div><label class="toggle"><input id="roomLearn" type="checkbox" aria-label="允许成员记忆"><i></i></label></div>
+<div class="between"><div><h3>自动记住偏好</h3><p class="small">在直接提问中提取称呼和喜好。关闭后仍可手动记录。</p></div><label class="toggle"><input id="roomAuto" type="checkbox" aria-label="自动记录群成员偏好"><i></i></label></div>
+<button class="link" type="button" id="roomFacts">查看成员记忆</button></div>
+<div class="roomSection"><div class="between"><div><h3>群内时间和计算</h3><p class="small">仅直接点名时可用。群聊无法使用私人资料、联网、文件与主机工具。</p></div><label class="toggle"><input id="roomPublicTools" type="checkbox" aria-label="群内时间和计算"><i></i></label></div>
+<div class="between"><div><h3>允许群友申请微信操作</h3><p class="small">只在直接 @ 时受理本群相关操作或小号头像变更。提交前必须经号主绑定私聊确认。头像会影响所有会话。</p></div><label class="toggle"><input id="roomChanges" type="checkbox" aria-label="允许群友申请微信操作"><i></i></label></div>
+<div class="between"><div><h3>允许群友申请后台任务</h3><p class="small">仅在直接 @ 或引用时受理。执行前先发到你的绑定私聊请求批准，结果发回本群前再次确认。始终禁止读取私人资料与主机。关闭本群或修改设置会终止未完成申请。</p></div><label class="toggle"><input id="roomJobs" type="checkbox" aria-label="允许群友申请后台任务"><i></i></label></div>
+<label>本群表情图<select id="roomFaces"><option value="off">关闭</option><option value="manual">有人点名时发送</option><option value="auto">按需发送，也能偶尔配图</option></select></label></div>
+<div class="saveRoom between"><span class="small" id="roomUnsaved"></span><button id="roomSave" class="main">保存本群设置</button></div>
+</form>
+</article></div>
+</section>
+<section id="social" class="view" hidden>
+<div class="between socialTitle"><div><span class="eyebrow">好友 · 圈内资料 · 插件</span><h1>社交与服务</h1></div><button id="socialRefresh" class="button">刷新状态</button></div>
+<div id="socialNav" class="sectionTabs" aria-label="服务管理"><button data-social="friends" class="chosen">好友服务</button><button data-social="circles">社交圈</button><button data-social="plugins">插件与图库</button><button data-social="games">游戏与记录</button></div>
+<div id="socialBody" aria-live="polite"></div>
+</section>
+<section id="wxadmin" class="view" hidden>
+<div class="between socialTitle"><div><span class="eyebrow">小号管理 · 号主私聊确认</span><h1>微信操作</h1></div><button id="wxRefresh" class="button">刷新回执</button></div>
+<div id="wxBody" aria-live="polite"></div>
+</section>
+<section id="persona" class="view" hidden>
+<div class="between studioTitle"><div><span class="eyebrow">私聊 · 角色工作室</span><h1>人设库</h1><p>先试聊，再决定要不要换。每次应用都会保留上一版。</p></div><button class="button" id="roleVersions">历史版本</button></div>
+<div class="roleGrid">
+<article class="roleList"><h2>角色设定</h2><p class="small">选择后载入右侧草稿。</p><div id="templates"></div><div id="savedRoles"></div><div class="itemOps roleExchange"><button class="link" id="importPersona">导入人设</button><button class="link" id="exportPersona">导出草稿</button></div></article>
+<div class="roleEditor"><article><form id="personal">
+<div class="between"><h2 id="roleLabel">编辑人设</h2><span id="draftStatus" class="tag">草稿</span></div>
+<label>名字<input id="name" maxlength="24" required></label>
+<label>身份与在意的事<textarea id="bio" rows="4" maxlength="1600" required></textarea></label>
+<label>说话方式<textarea id="voice" rows="3" maxlength="580"></textarea></label>
+<label>判断和立场<textarea id="judgment" rows="3" maxlength="540"></textarea></label>
+<label>亲近与分寸<textarea id="warmth" rows="3" maxlength="540"></textarea></label>
+<label>对话样例<textarea id="samples" rows="5" maxlength="1450" placeholder="用一两段原创对话表现语气。不必给每个场景都配口头禅。"></textarea></label>
+<p class="small">只影响本人私聊和主动问候。切换后清空近期语气上下文，保留已确认的长期资料。人设无法更改工具权限。</p>
+<div class="stickyActions"><button type="button" id="saveCopy" class="button">另存到人设库</button><button class="main" id="applyRole">应用到私聊</button></div></form></article>
+<article class="lab"><div class="between"><h2>用这份草稿试聊</h2><button class="link" id="resetLab">新对话</button></div><p class="small">这里不带入真实记忆，不操作工具，也不发到微信。使用账号额度。</p><div class="chips" id="scenarios"><button>我今天有点烦，不想听道理。</button><button>你得同意我的所有决定。</button><button>你还记得我昨天吃了什么吗？</button></div>
+<div id="labChat" aria-live="polite"></div><form id="labForm" class="inline"><input id="labText" maxlength="1000" required placeholder="先说一句试试" aria-label="试聊内容"><button class="main">发送</button></form></article></div></div>
+</section>
+<section id="memory" class="view" hidden>
+<div class="between studioTitle"><div><span class="eyebrow">仅限本人 · 私聊</span><h1>记忆与人物</h1><p>记住哪些事，由你决定。待确认和已归档的内容不会进入对话。</p></div><button id="newPerson" class="main">＋ 新建人物</button></div>
+<div class="between memoryTools"><div class="chips" id="memFilters"><button data-mode="person">人物</button><button data-mode="fact">我的记忆</button><button data-mode="pending">待确认</button><button data-mode="archived">已归档</button></div><input type="search" id="memSearch" placeholder="搜索姓名、关系或内容" aria-label="搜索记忆"></div>
+<div class="recordLayout"><article><div class="between"><h2 id="memHeading">人物档案</h2><span id="memTotal" class="small"></span></div><div id="memCards"></div>
+<div id="quickFact" hidden><form id="add" class="inline"><input id="fact" placeholder="例如，我喝茶不加糖" maxlength="180" required aria-label="记忆内容"><button class="main" id="saveFact">添加记忆</button><button class="link" type="button" id="cancelEdit" hidden>取消</button></form></div>
+</article><aside><article><div class="between"><h3>自动记录偏好</h3><label class="toggle"><input type="checkbox" id="auto" aria-label="自动记录偏好"><i></i></label></div><p class="small">简单的本人偏好直接记下。提到其他人时，推断出的关系先放入待确认。明确说「记住」可直接保存新人物。</p>
+<div class="guideExample">记住 阿宁是我的同学，习惯喝无糖茶</div><p class="small">群里同名的人不会自动关联。切换、归档或删除资料时，原有的近期上下文会清空。</p></article>
+<article><h3>留在私聊里</h3><p class="small">长期记忆保存在服务端。被选中的资料会供 DeepSeek 回答私聊。短期对话在内存中保留最多 6 轮、4 小时。删除后历史备份按周期过期。</p><button class="link" id="clear">清空近期上下文</button></article></aside></div></section>
+<section id="jobs" class="view" hidden>
+<div class="between studioTitle"><div><span class="eyebrow">后台代理 · 独立沙箱</span><h1>任务中心</h1><p>把工作交给后台，留在微信继续聊天。</p></div><button class="button" id="jobsRefresh">刷新</button></div>
+<div class="jobGrid">
+<div class="jobSidebar">
+<article><div class="between"><h2>派发任务</h2><span class="tag" id="workerLight">连接中</span></div><form id="jobForm">
+<label for="jobPrompt">希望得到什么结果？</label><textarea id="jobPrompt" rows="6" maxlength="3600" required placeholder="例如，调研两款开源笔记工具，比较同步方式和离线能力，整理成带来源的报告。"></textarea>
+<div class="chips" id="examplesJobs"><button type="button" data-eg="0">资料调研</button><button type="button" data-eg="1">计算核对</button><button type="button" data-eg="2">整理文档</button></div>
+<label>附上私人工作文件<select id="jobFile"><option value="">不附加文件</option></select></label>
+<p class="small" id="fileHint">任务默认不带入聊天记录、人物和记忆。</p>
+<label class="accept"><input type="checkbox" id="jobReview" checked>交付前再复核一轮</label>
+<label class="accept"><input type="checkbox" id="jobNotify">完成后通知我的绑定微信</label>
+<button class="main" id="startJob">交给后台代理 →</button></form>
+<p class="small">每项任务最多 3 次模型调用和 3 次只读查询，5 分钟超时。使用登录账号额度。</p></article>
+<article class="scopeHelp"><h3>群任务由你决定</h3><p>只在开启了「允许群友申请后台任务」的群受理。你收到私聊后，用完整的单次指令批准或拒绝。</p><p>执行结束先给你审阅。只有你再次确认，才会把预览文字发回原群。等待审批或发布的窗口各为 30 分钟。</p><p class="small">没收到通知时，给私聊助手发「待审批」。面板不展示确认码。</p></article>
+</div>
+<article class="queue"><div class="between"><h2>任务记录</h2><span class="small" id="busyCount"></span></div><div class="chips jobFilters"><button data-job-filter="all" class="chosen">全部</button><button data-job-filter="pending">待我确认</button><button data-job-filter="active">进行中</button><button data-job-filter="completed">已结束</button></div>
+<div id="queueList"></div></article></div></section>
+<section id="desk" class="view" hidden><div class="between studioTitle"><div><span class="eyebrow">仅限本人 · 个人空间</span><h1>私人工作台</h1><p>和小鲸一起安排事情，在服务器上留下可下载的文档。</p></div><button id="deskRefresh" class="button">刷新状态</button></div>
+<div id="metrics" class="quickShelf"></div><div class="workspaceGrid"><article><div class="between"><h2>待办</h2><button class="link" id="addTask">＋ 添加</button></div><p class="small">置顶后，主动问候可以在合适的时候跟进。</p><div id="taskList"></div><details><summary>已完成的待办</summary><div id="doneList"></div></details></article><article><div class="between"><h2>笔记</h2><button class="link" id="addNote">＋ 添加</button></div><p class="small">记录想法，之后在微信里按关键词查找。</p><div id="noteList"></div></article></div>
+<article class="pageBlock"><div class="between"><h2>工作文件</h2><button class="button" id="addFile">＋ 新文档</button></div><p class="small">这里是独立的私人目录。助手只能读写自己创建的 Markdown 文件，不能浏览服务器其他目录。</p><div id="workFiles"></div></article></section>
+<section id="tools" class="view" hidden>
+<div class="between studioTitle"><div><span class="eyebrow">私聊 · 能力与权限</span><h1>工具与表情</h1><p>只把当前问题需要的工具交给模型。这里的开关不授权任何群聊。</p></div><button id="auditShow" class="button">使用记录</button></div>
+<article class="facePanel"><div class="between"><h2>小鲸表情包</h2><select id="faceMode" aria-label="表情发送方式"><option value="auto">自动 · 偶尔配图</option><option value="manual">只在点名时发送</option><option value="off">关闭表情</option></select></div><div id="faceGrid"></div><p class="small">例如「来张累趴表情包」。微信按图片发送。自动配图至少间隔 25 分钟，正事和工具结果不主动配图。</p></article>
+<div class="between toolHeading"><h2 id="kitCount">可用工具</h2><input type="search" id="kitSearch" placeholder="查找工具" aria-label="查找工具"></div><div id="kits"></div><p class="small">公开搜索、天气和读取网页会访问外部服务。只使用本条消息中的公开词或链接，不向这些服务发送整段对话和私人记忆。主机指标只读。微信没有终端、任意路径访问或 Docker 权限。</p>
+</section>
+<section id="time" class="view narrow" hidden><span class="eyebrow">03 / 作息</span><h1>主动问候</h1><article><form id="timing"><div class="between"><div><h3>让它偶尔先开口</h3><p>北京时间，每天至多一次。根据最近对话和记忆决定是否打招呼。</p></div><label class="toggle"><input type="checkbox" id="proactive" aria-label="主动问候"><i></i></label></div><div class="timeGrid"><label>问候起始时间<input id="at" type="time" required></label><label>至少安静几小时<input id="idle" type="number" min="1" max="20" required></label><label>免打扰开始<input id="quietStart" type="time" required></label><label>免打扰结束<input id="quietEnd" type="time" required></label></div><p class="small">只在起始时间之后的 1 小时内尝试。首次聊天前、最近 23 小时没收到你的消息、免打扰或登录失效时均不推送。微信仍可能限制投递。主动生成问候会消耗模型额度。</p><div class="between"><span class="small" id="event"></span><button class="main">保存设置</button></div></form></article></section>
+<footer><span>小鲸 · 架构存档</span><span>仅限受信本地入口</span></footer></main></div>
+<dialog id="studioDialog"><div class="between"><h2 id="dialogTitle"></h2><button class="link" id="studioClose">关闭</button></div><div id="dialogContent"></div><p id="studioError" role="alert"></p></dialog>
+<dialog id="binding"><div class="between"><h2>绑定微信</h2><button class="link" id="closePair">关闭</button></div><p id="pairNote">正在获取二维码…</p><img id="qr" alt="微信扫码绑定" hidden><form id="verify" class="inline" hidden><input id="verifyCode" type="password" inputmode="numeric" autocomplete="off" placeholder="微信配对码" maxlength="8" required><button class="main">确认</button></form><button id="again" class="button" hidden>重新生成</button><p class="small">请用自己的微信扫码。配对码只在这里填写，无需发给任何人。</p></dialog>
+<dialog id="groupLogin"><div class="between"><h2>登录群聊微信号</h2><button class="link" id="groupCancel">关闭</button></div>
+<div id="consent"><p>这是独立的 Agent WeChat 客户端。上游已暂停并移除发布下载。此界面仅供存档研究，登录非官方客户端存在账号限制风险。</p>
+<p>服务器会保存该号的登录状态和同步的聊天数据。不会自动把助手加入群聊，也不会自动对所有群发言。</p>
+<label class="accept"><input type="checkbox" id="groupAgreed">我了解账号和数据风险，继续申请二维码</label>
+<button class="main" id="groupBegin" disabled>生成登录二维码</button></div>
+<div id="groupScanning" hidden><p id="groupScanNote" role="status"></p><img id="groupQR" alt="群聊专用微信登录二维码" hidden><button class="button" id="groupRetry" hidden>重新生成</button><p class="small">二维码仅供本人扫描。授权后可在手机微信的登录设备中管理此会话。</p></div>
+</dialog>
+<dialog id="groupMemDialog"><div class="between"><h2>成员记忆</h2><button class="link" id="groupMemClose">关闭</button></div><p class="small" id="groupMemCaption"></p><div id="groupMemList"></div><button class="link danger" id="groupMemClear">删除本群所有成员记忆</button></dialog>
+<div id="toast" role="status" hidden></div><noscript>请启用 JavaScript。</noscript></body></html>

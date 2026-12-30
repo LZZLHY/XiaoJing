@@ -1,0 +1,20 @@
+name: xiaojing-offline
+x-offline: &offline
+  build: .
+  image: xiaojing-offline:local
+  network_mode: none
+  read_only: true
+  user: node
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs:
+    - /tmp:rw,nosuid,nodev,size=128m,mode=1777
+  restart: "no"
+  pids_limit: 192
+  mem_limit: 768m
+services:
+  test:
+    <<: *offline
+  demo:
+    <<: *offline
+    command: ["node","examples/offline-demo.mjs"]

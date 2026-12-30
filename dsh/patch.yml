@@ -1,0 +1,9 @@
+- insert:
+    - id: fish-chat
+      name: /app/dsh/bridge.mjs
+- id: session-log-deepseek
+  config:
+    enabled: false
+- id: workspace-controller
+  config:
+    documentsDirectory: /home/fish/Documents

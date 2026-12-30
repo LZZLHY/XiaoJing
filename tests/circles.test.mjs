@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync,copyFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {SocialStore,hash,acquireLease} from '../social/store.mjs';
+import {Circles} from '../social/circles.mjs';
+import {openStore} from '../fish/pond.mjs';
+const account=hash('wx1'),anna=hash('a'),bob=hash('b'),A=hash('A'),B=hash('B'),C=hash('C');
+function setup(t,opts={}){
+  let now=Date.now();
+  const st=openStore(opts.path||':memory:'),s=new SocialStore(st,{clock:()=>now,...opts});
+  const c=new Circles(s);
+  const close=()=>{s.close();st.close()};
+  const people=[anna,bob,C].map(id=>s.person(account,id,'同名'));
+  assert.equal(new Set(people).size,3);
+  const circle=c.create(account,'读书会'),second=c.create(account,'游戏');
+  c.change(account,circle,'person',anna,true);c.change(account,circle,'room',A,true);c.change(account,circle,'room',B,true);c.change(account,second,'room',A,true);
+  if(!opts.path)t.after(close);
+  const view=(id,kind='person')=>c.recall(account,kind,id);
+  const plan=b=>c.preview(account,'owner',{circle,topic:'活动',body:'周六七点见',members:true,days:1,...b});
+  const publish=b=>c.publish(account,'owner',plan(b).token);
+  return {st,s,c,circle,second,plan,publish,view,close,advance:ms=>now+=ms};
+}
+test('a person can span rooms without exposing a room alias, private fact, private membership or another tenant',t=>{
+  const {s,st,c,circle,view,publish}=setup(t);
+  st.remember('owner','不公开的健康情况');
+  s.alias(account,{actor:anna,member:hash('local-a'),room:A});
+  s.alias(account,{actor:anna,member:hash('local-b'),room:B});
+  s.alias(account,{actor:bob,member:hash('local-a'),room:A});
+  assert.equal(s.one('SELECT count(*) AS n FROM social_alias WHERE peer=?',anna).n,2);
+  publish({groups:[A]});
+  assert.equal(view(anna).entries.length,1);assert.equal(view(bob).entries.length,0);
+  assert.equal(view(A,'room').entries.length,1);assert.equal(view(B,'room').entries.length,0);
+  assert.doesNotMatch(JSON.stringify(view(A,'room')),/健康|同名/);
+  assert.equal(c.recall(hash('other'), 'room',A).entries.length,0);
+  c.change(account,circle,'person',bob,true);assert.equal(view(bob).entries.length,0);
+  publish({future:true});c.change(account,circle,'person',C,true);
+  assert.equal(view(C).entries.length,1);assert.equal(view(B,'room').entries.length,0);
+});
+test('revocation, actor changes, TTL, removal and rejoining invalidate old audience receipts',t=>{
+  const {c,circle,plan,publish,view,advance}=setup(t);
+  const {token}=plan({});
+  assert.throws(()=>c.publish(account,bob,token));
+  c.change(account,circle,'person',bob,true);
+  assert.throws(()=>c.publish(account,'owner',token),/受众/);
+  const fact=publish({groups:[A]});const receipt=view(anna);
+  assert.ok(c.fresh(account,receipt));
+  c.change(account,circle,'room',A,false);c.change(account,circle,'room',A,true);
+  assert.equal(view(A,'room').entries.length,0);
+  assert.equal(c.fresh(account,receipt),false);
+  c.change(account,circle,'person',anna,false);c.change(account,circle,'person',anna,true);
+  assert.equal(view(anna).entries.length,0);
+  assert.throws(()=>c.withdraw(account,bob,fact));c.withdraw(account,'owner',fact);
+  publish({});const r=view(anna);advance(86400001);
+  assert.equal(c.fresh(account,r),false);assert.equal(view(anna).entries.length,0);
+});
+test('member-controlled sharing never publishes a private note to a room or reveals its content in administrative records',t=>{
+  const {c,circle,view}=setup(t);const opt={circle,topic:'偏好',body:'我喜欢无糖茶',days:2,members:true};
+  assert.throws(()=>c.preview(account,anna,{...opt,groups:[A]}));
+  const {token}=c.preview(account,anna,opt);
+  c.publish(account,anna,token);
+  assert.throws(()=>c.publish(account,anna,token));assert.match(JSON.stringify(view(anna)),/无糖茶/);
+  assert.doesNotMatch(JSON.stringify(c.records(account,'owner')),/无糖茶/);
+  assert.deepEqual(view(A,'room').entries,[]);
+});
+test('restore replays a separate denial ledger before the first read and prevents a second consumer',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'circle-restore-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const unlock=acquireLease(join(dir,'lease'));assert.throws(()=>acquireLease(join(dir,'lease')),/consumer/);unlock();
+  const path=join(dir,'db'),revocations=join(dir,'denials');
+  const f=setup(t,{path,revocations});const fact=f.publish({});
+  f.st.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');copyFileSync(path,path+'.old');
+  f.c.withdraw(account,'owner',fact);f.close();
+  const old=openStore(path+'.old'),s=new SocialStore(old,{revocations});
+  assert.equal(new Circles(s).recall(account,'person',anna).entries.length,0);
+  s.close();old.close();
+});
+test('duplicate delivery, uncertain submission and exhausted budget fail closed',async t=>{
+  const {s}=setup(t);let n=0;
+  const meta={id:hash('once'),account,scope:A,source:hash('event'),valid:()=>true};
+  assert.equal((await s.deliver(meta,async()=>{n++;throw Error('interrupted')})).state,'needs_review');
+  assert.equal((await s.deliver(meta,async()=>{n++})).state,'blocked');assert.equal(n,1);
+  assert.ok(s.charge(anna,'call',1));assert.equal(s.charge(anna,'call',1),false);assert.ok(s.charge(bob,'call',1));
+});

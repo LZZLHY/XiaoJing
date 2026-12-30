@@ -1,0 +1,263 @@
+# Historical topology only. No client binary is included. See docs/运行边界.md.
+name: xiaojing
+x-common: &common
+  init: true
+  restart: "no"
+  user: "12057:12057"
+  read_only: true
+  tmpfs:
+    - /tmp:rw,nosuid,nodev,size=256m,mode=1777
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 256
+  logging:
+    driver: local
+    options:
+      max-size: 5m
+      max-file: "3"
+services:
+  dsh:
+    <<: *common
+    environment:
+      TMPDIR: /home/fish/.tmp
+      DSH_TELEMETRY_DISABLED: "1"
+    image: xiaojing-dsh:${RELEASE:-archive}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.reference
+      target: dsh
+      args:
+        BASE_IMAGE: ${BASE_IMAGE:-node:24-bookworm-slim}
+    mem_limit: 2600m
+    cpus: 2.5
+    volumes:
+      - ${XJ_STATE:?Unconfigured}/data/home:/home/fish
+      - ${XJ_STATE:?Unconfigured}/run:/link
+      - ${XJ_STATE:?Unconfigured}/web-run:/web
+    healthcheck:
+      test: ["CMD","node","-e","const f=require('fs');f.accessSync('/web/entry');f.accessSync('/link/model.sock');fetch('http://127.0.0.1:18327/').then(r=>process.exit(r.status<500?0:1))"]
+      interval: 30s
+      timeout: 6s
+      start_period: 65s
+      retries: 3
+  service-dsh:
+    <<: *common
+    image: xiaojing-dsh:${RELEASE:-archive}
+    user: "12061:12057"
+    environment:
+      TMPDIR: /home/fish/.tmp
+      DSH_TELEMETRY_DISABLED: "1"
+      FISH_SERVICE_DSH: "1"
+    volumes:
+      - ${XJ_STATE:?Unconfigured}/data/service-home:/home/fish
+      - ${XJ_STATE:?Unconfigured}/service-run:/link
+      - ${XJ_STATE:?Unconfigured}/service-web:/web
+    mem_limit: 1100m
+    cpus: 1.5
+    healthcheck:
+      test: ["CMD","node","-e","const f=require('fs');f.accessSync('/web/entry');f.accessSync('/link/model.sock');fetch('http://127.0.0.1:18327/').then(r=>process.exit(r.status<500?0:1))"]
+      interval: 30s
+      start_period: 65s
+      timeout: 7s
+      retries: 3
+  core:
+    <<: *common
+    image: xiaojing-core:${RELEASE:-archive}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.reference
+      target: core
+      args:
+        BASE_IMAGE: ${BASE_IMAGE:-node:24-bookworm-slim}
+    environment:
+      FISH_EXCLUDE_IPV4: ${FISH_EXCLUDE_IPV4:?Unconfigured}
+      PORTAL_ORIGIN: ${PORTAL_ORIGIN:-}
+    volumes:
+      - ${XJ_STATE:?Unconfigured}/data/pond:/data
+      - ${XJ_STATE:?Unconfigured}/data/desk:/desk
+      - ${XJ_STATE:?Unconfigured}/data/denials:/denials
+      - ${XJ_STATE:?Unconfigured}/run:/link:ro
+      - ${XJ_STATE:?Unconfigured}/group-run:/groups-link:ro
+      - ${XJ_STATE:?Unconfigured}/ilink-run:/ilink:ro
+      - ${XJ_STATE:?Unconfigured}/worker-run:/agent:ro
+      - ${XJ_STATE:?Unconfigured}/people-run:/people:ro
+      - ${XJ_STATE:?Unconfigured}/panel-run:/panel
+      - ${XJ_STATE:?Unconfigured}/portal-run:/portal
+      - ${XJ_STATE:?Unconfigured}/lease-run:/authorize
+    mem_limit: 640m
+    cpus: 1.5
+    stop_grace_period: 25s
+    depends_on: [dsh, groups, worker, ilink, people]
+    healthcheck:
+      test: ["CMD","node","core/cli.mjs","health"]
+      interval: 20s
+      timeout: 6s
+      start_period: 25s
+      retries: 3
+  ilink:
+    <<: *common
+    image: xiaojing-ilink:${RELEASE:-archive}
+    user: "12060:12057"
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.reference
+      target: ilink
+      args:
+        BASE_IMAGE: ${BASE_IMAGE:-node:24-bookworm-slim}
+    volumes:
+      - ${XJ_STATE:?Unconfigured}/data/ilink:/identity
+      - ${XJ_STATE:?Unconfigured}/ilink-run:/ilink
+    mem_limit: 280m
+    cpus: 0.7
+    healthcheck:
+      test: ["CMD","node","core/check.mjs","ilink"]
+      interval: 25s
+      timeout: 6s
+      retries: 3
+  people:
+    <<: *common
+    environment:
+      FISH_EXCLUDE_IPV4: ${FISH_EXCLUDE_IPV4:?Unconfigured}
+    image: xiaojing-people:${RELEASE:-archive}
+    user: "12061:12057"
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.reference
+      target: people
+      args:
+        BASE_IMAGE: ${BASE_IMAGE:-node:24-bookworm-slim}
+    volumes:
+      - ${XJ_STATE:?Unconfigured}/data/spaces:/spaces
+      - ${XJ_STATE:?Unconfigured}/people-run:/people
+      - ${XJ_STATE:?Unconfigured}/service-run:/service-link:ro
+      - ${XJ_STATE:?Unconfigured}/lease-run:/authorize:ro
+      - ${XJ_STATE:?Unconfigured}/guest-worker:/guest-worker:ro
+    depends_on: [service-dsh, guest-worker]
+    mem_limit: 480m
+    cpus: 1.1
+    healthcheck:
+      test: ["CMD","node","core/check.mjs","people"]
+      interval: 25s
+      timeout: 6s
+      retries: 3
+  fish:
+    <<: *common
+    image: xiaojing-panel:${PANEL_RELEASE:-archive}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.reference
+      target: fish
+      args:
+        BASE_IMAGE: ${BASE_IMAGE:-node:24-bookworm-slim}
+    volumes:
+      - ${XJ_STATE:?Unconfigured}/panel-run:/panel:ro
+      - ${XJ_STATE:?Unconfigured}/web-run:/web:ro
+    ports:
+      - "127.0.0.1:18327:8080"
+    mem_limit: 220m
+    cpus: 0.8
+    depends_on: [core]
+    healthcheck:
+      test: ["CMD","node","fish/cli.mjs","health"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+  service-login:
+    <<: *common
+    image: xiaojing-panel:${PANEL_RELEASE:-archive}
+    command: ["node","fish/service-login.mjs"]
+    environment:
+      FISH_SERVICE_LOGIN: "1"
+    user: "12061:12057"
+    depends_on: [service-dsh]
+    volumes:
+      - ${XJ_STATE:?Unconfigured}/service-web:/web:ro
+    ports:
+      - "127.0.0.1:18330:8080"
+    mem_limit: 160m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD","node","fish/cli.mjs","health"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+  portal:
+    <<: *common
+    image: xiaojing-portal:${RELEASE:-archive}
+    user: "12062:12057"
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.reference
+      target: portal
+      args:
+        BASE_IMAGE: ${BASE_IMAGE:-node:24-bookworm-slim}
+    depends_on: [core]
+    environment:
+      FISH_EXCLUDE_IPV4: ${FISH_EXCLUDE_IPV4:?Unconfigured}
+      PORTAL_ORIGIN: ${PORTAL_ORIGIN:-}
+    volumes:
+      - ${XJ_STATE:?Unconfigured}/portal-run:/portal:ro
+    ports:
+      - "127.0.0.1:18329:8080"
+    mem_limit: 180m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD","node","-e","const h=new URL(process.env.PORTAL_ORIGIN||'http://127.0.0.2:18329').host;require('http').get({host:'127.0.0.1',port:8080,path:'/',headers:{host:h}},r=>process.exit(r.statusCode===200?0:1))"]
+      interval: 25s
+      timeout: 6s
+      retries: 3
+  worker: &worker
+    <<: *common
+    image: xiaojing-worker:${WORKER_RELEASE:-archive}
+    user: "12059:12057"
+    network_mode: none
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.reference
+      target: worker
+      args:
+        BASE_IMAGE: ${BASE_IMAGE:-node:24-bookworm-slim}
+    volumes:
+      - ${XJ_STATE:?Unconfigured}/worker-run:/agent
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    cpus: 1.5
+    mem_limit: 480m
+    memswap_limit: 480m
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD","node","health.mjs"]
+      interval: 25s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+  guest-worker:
+    <<: *worker
+    volumes:
+      - ${XJ_STATE:?Unconfigured}/guest-worker:/agent
+    build: !reset null
+    cpus: 1.0
+    mem_limit: 350m
+    memswap_limit: 350m
+  groups:
+    <<: *common
+    image: xiaojing-groups:${GROUP_RELEASE:-archive}
+    user: "12058:12057"
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.reference
+      target: groups
+      args:
+        BASE_IMAGE: ${BASE_IMAGE:-node:24-bookworm-slim}
+    volumes:
+      - ${XJ_STATE:?Unconfigured}/data/native:/profile
+      - ${XJ_STATE:?Unconfigured}/group-run:/groups-link
+    mem_limit: 1600m
+    cpus: 2.0
+    stop_grace_period: 35s
+    healthcheck:
+      test: ["CMD","node","groups/health.mjs"]
+      interval: 30s
+      timeout: 8s
+      start_period: 20s
+      retries: 3

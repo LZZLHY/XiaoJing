@@ -1,0 +1,91 @@
+ARG BASE_IMAGE=node:24-bookworm-slim
+FROM ${BASE_IMAGE} AS dsh
+WORKDIR /app
+ENV DSH_HOME=/home/fish/.dsh HOME=/home/fish TZ=Asia/Shanghai NODE_ENV=production
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci --ignore-scripts --no-fund --no-audit --omit=dev --fetch-retries=3
+COPY dsh/ ./dsh/
+COPY fish/characters.mjs ./fish/
+COPY native/catalog.mjs native/intent-prompt.mjs ./native/
+USER 12057:12057
+CMD ["node","dsh/boot.mjs"]
+
+FROM ${BASE_IMAGE} AS core
+WORKDIR /app
+ENV HOME=/tmp NODE_ENV=production TZ=Asia/Shanghai
+COPY fish-deps/package*.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci --ignore-scripts --no-fund --no-audit --omit=dev
+COPY vendor/ ./vendor/
+COPY fish/ ./fish/
+COPY stickers/ ./stickers/
+COPY tests/ ./tests/
+COPY core/ ./core/
+COPY native/ ./native/
+COPY social/ ./social/
+COPY extensions/ ./extensions/
+COPY dsh/bridge.mjs dsh/agent.mjs ./dsh/
+COPY groups/transport.mjs ./groups/
+COPY ops/identity.mjs ops/check-native.mjs ops/verify-social.mjs ./ops/
+USER 12057:12057
+CMD ["node","core/start.mjs"]
+
+FROM ${BASE_IMAGE} AS fish
+WORKDIR /app
+ENV HOME=/tmp NODE_ENV=production TZ=Asia/Shanghai
+COPY fish/server.mjs fish/service-login.mjs fish/panel-proxy.mjs fish/cli.mjs fish/gateway.mjs fish/faces.mjs ./fish/
+COPY public/ ./public/
+COPY stickers/preview/ ./stickers/preview/
+USER 12057:12057
+CMD ["node","fish/server.mjs"]
+
+FROM ${BASE_IMAGE} AS people
+WORKDIR /app
+ENV HOME=/tmp NODE_ENV=production TZ=Asia/Shanghai
+COPY fish/characters.mjs fish/desk.mjs fish/faces.mjs fish/gateway.mjs fish/jobs.mjs fish/journal.mjs fish/net.mjs fish/pond.mjs fish/runner.mjs fish/tools.mjs ./fish/
+COPY vendor/groups/terms.mjs vendor/groups/LICENSE.dsh-yangyu ./vendor/groups/
+COPY social/store.mjs social/tenants.mjs social/tenant-work.mjs social/people-server.mjs ./social/
+COPY native/catalog.mjs native/intent-prompt.mjs ./native/
+COPY dsh/agent.mjs ./dsh/
+COPY core/check.mjs core/rpc.mjs ./core/
+USER 12061:12057
+CMD ["node","social/people-server.mjs"]
+
+FROM ${BASE_IMAGE} AS portal
+WORKDIR /app
+ENV HOME=/tmp NODE_ENV=production TZ=Asia/Shanghai
+COPY portal/ ./portal/
+COPY public/whale.svg ./portal/
+COPY core/rpc.mjs ./core/
+USER 12062:12057
+CMD ["node","portal/server.mjs"]
+
+FROM ${BASE_IMAGE} AS ilink
+WORKDIR /app
+ENV HOME=/tmp NODE_ENV=production TZ=Asia/Shanghai
+COPY vendor/ ./vendor/
+COPY native/private.mjs native/ilink-service.mjs ./native/
+COPY core/check.mjs core/rpc.mjs ./core/
+USER 12060:12057
+CMD ["node","native/ilink-service.mjs"]
+
+FROM ${BASE_IMAGE} AS groups
+WORKDIR /app
+ENV HOME=/profile TMPDIR=/tmp TZ=Asia/Shanghai NODE_ENV=production
+# Client discontinued. The archived gateway has no native runtime by design.
+COPY vendor/LICENSE.dsh-im-persona vendor/THIRD_PARTY_NOTICES.md ./vendor/
+COPY vendor/groups/agent-wechat-client.mjs ./vendor/groups/
+COPY groups/ ./groups/
+COPY native/gate.mjs native/operations.mjs native/catalog.mjs native/review.mjs native/targets.mjs native/media.mjs native/direct.mjs ./native/
+COPY fish/faces.mjs ./fish/
+COPY stickers/ ./stickers/
+USER 12058:12057
+CMD ["node","-e","console.error('Native client unavailable in this archive.');process.exit(1)"]
+
+FROM ${BASE_IMAGE} AS worker
+WORKDIR /app
+ENV NODE_ENV=production TZ=Asia/Shanghai HOME=/tmp
+COPY worker/package*.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci --ignore-scripts --no-audit --no-fund --omit=dev
+COPY worker/*.mjs ./
+USER 12059:12057
+CMD ["node","service.mjs"]
